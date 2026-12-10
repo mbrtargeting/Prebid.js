@@ -915,6 +915,51 @@ describe('stroeerCore bid adapter', function () {
         });
       });
 
+      describe('ortb2Imp.video', () => {
+        const buildVideoBid = (ortb2Imp) => ({
+          bidId: 'bid1',
+          bidder: 'stroeerCore',
+          adUnitCode: 'div-1',
+          mediaTypes: { video: { context: 'instream', playerSize: [640, 480], mimes: ['video/mp4'] } },
+          params: { sid: 'NDA=' },
+          ortb2Imp,
+          userId: userIds
+        });
+
+        it('should copy ortb2Imp.video onto the bid', () => {
+          const video = { plcmt: 1, protocols: [2, 3], skip: 1 };
+          bidderRequest.bids = [buildVideoBid({ video })];
+
+          const serverRequestInfo = spec.buildRequests(bidderRequest.bids, bidderRequest)[0];
+
+          assert.deepEqual(serverRequestInfo.data.bids[0].ortb2Imp, { video });
+        });
+
+        it('should only forward the supported video properties', () => {
+          bidderRequest.bids = [buildVideoBid({ video: { mimes: ['video/mp4'], w: 640, h: 480, plcmt: 1, unknownProp: 'x' } })];
+
+          const serverRequestInfo = spec.buildRequests(bidderRequest.bids, bidderRequest)[0];
+
+          assert.deepEqual(serverRequestInfo.data.bids[0].ortb2Imp, { video: { plcmt: 1 } });
+        });
+
+        it('should not add ortb2Imp.video when no supported fields are present', () => {
+          bidderRequest.bids = [buildVideoBid({ video: { mimes: ['video/mp4'], w: 640, h: 480 } })];
+
+          const serverRequestInfo = spec.buildRequests(bidderRequest.bids, bidderRequest)[0];
+
+          assert.isUndefined(serverRequestInfo.data.bids[0].ortb2Imp);
+        });
+
+        it('should not add ortb2Imp when ortb2Imp.video is absent', () => {
+          bidderRequest.bids = [buildVideoBid({})];
+
+          const serverRequestInfo = spec.buildRequests(bidderRequest.bids, bidderRequest)[0];
+
+          assert.isUndefined(serverRequestInfo.data.bids[0].ortb2Imp);
+        });
+      });
+
       describe('when Metatag is not present on webpage', () => {
         it('should not build context into bid property ctx', () => {
           win.SDG = undefined;

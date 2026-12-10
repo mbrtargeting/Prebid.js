@@ -10,7 +10,8 @@ import {
   isEmpty,
   isPlainObject,
   isStr,
-  logWarn
+  logWarn,
+  pick
 } from '../src/utils.js';
 import { registerBidder } from '../src/adapters/bidderFactory.js';
 import { ajax } from '../src/ajax.js';
@@ -26,6 +27,32 @@ const DEFAULT_HOST = 'hb.adscale.de';
 const DEFAULT_PATH = '/dsh';
 const DEFAULT_PORT = '';
 const DEFAULT_PROTOCOL = 'https';
+
+// The properties of ortb2Imp.video that are of any use. Anything else is dropped. Notably absent are
+// mimes and w/h, which are already sent as vid.mim and vid.siz.
+const ORTB_VIDEO_PROPS = [
+  'api',
+  'delivery',
+  'linearity',
+  'maxbitrate',
+  'maxduration',
+  'maxseq',
+  'minduration',
+  'minbitrate',
+  'placement',
+  'playbackmethod',
+  'plcmt',
+  'poddedupe',
+  'poddur',
+  'podid',
+  'podseq',
+  'pos',
+  'protocols',
+  'sequence',
+  'skip',
+  'slotinpod',
+  'startdelay',
+];
 
 const _externalCrypter = createCrypter('c2xzRWh5NXhpZmxndTRxYWZjY2NqZGNhTW1uZGZya3Y=', 'eWRpdkFoa2tub3p5b2dscGttamIySGhkZ21jcmg0Znk=');
 const _internalCrypter = createCrypter('1AE180CBC19A8CFEB7E1FCC000A10F5D892A887A2D9=', '0379698055BD41FD05AC543A3AAAD6589BC6E1B3626=');
@@ -282,12 +309,23 @@ export const spec = {
           tid: bidRequest.transactionId,
         };
 
-        copyDeepPaths(bid, bidRequest.ortb2Imp, ['ext.gpid'], 'ortb2Imp');
+        setOrtb2Imp(bid, bidRequest);
 
         return Object.assign(bid, customAttrsFn(bidRequest));
       });
 
       return payload;
+    }
+
+    function setOrtb2Imp(bid, bidRequest) {
+      const ortb2Imp = bidRequest.ortb2Imp;
+
+      copyDeepPaths(bid, ortb2Imp, ['ext.gpid'], 'ortb2Imp');
+
+      const ortb2ImpVideo = pick(ortb2Imp?.video || {}, ORTB_VIDEO_PROPS);
+      if (!isEmpty(ortb2ImpVideo)) {
+        deepSetValue(bid, 'ortb2Imp.video', ortb2ImpVideo);
+      }
     }
 
     function getContextFromSDG(metaTagPosition) {
